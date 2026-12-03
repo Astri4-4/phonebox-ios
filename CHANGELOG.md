@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1]
+
 ### Fixed
 - Wi-Fi connection after pairing: a computer with a VPN or tunnel address (WireGuard, NordLynx) listed before
   its Wi-Fi address made every request wait out the dead address, longer than the panel waits, so the panel

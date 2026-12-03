@@ -1,0 +1,41 @@
+/* PhoneBox iOS shell: adjustments to the vendored panel (www/) for iPhone screens, injected by PanelView after the
+   panel's own style.css, so the same selectors win. The panel itself stays exactly as upstream ships it. */
+
+/* iOS enlarges text in landscape unless a page opts out; the panel sizes its own text. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* ---- AI agent permission / question card ----
+   Upstream's card is a fixed-height column where only the detail (at most 26 % with choices) and the answer list may
+   scroll. On an iPhone in landscape (about 340 px of height) the title and the big buttons take nearly all of it, so
+   the scroll areas shrink to nothing. Here the whole card scrolls instead, every part keeps its natural height, and the
+   answer buttons stay pinned to the bottom edge, so a long question and every answer can always be reached. */
+#approval { padding: 8px var(--pad-r) 8px var(--pad-l); }
+#approval .ap-card {
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+  gap: 5px; padding: 10px 14px; border-radius: 18px;
+}
+#approval .ap-card > * { flex-shrink: 0; }
+#approval .ap-detail,
+#approval.with-choices .ap-detail { flex: 0 0 auto; max-height: none; overflow: visible; padding: 8px 10px; font-size: 11.5px; }
+#approval.with-choices .ap-choices { flex: 0 0 auto; min-height: auto; overflow: visible; gap: 6px; }
+#approval .ap-foot { margin-top: auto; gap: 10px; }
+/* Allow / Deny stay on screen while a long command scrolls under them */
+#approval .ap-foot:has(.ap-btn:not([hidden])) {
+  position: sticky; bottom: -10px; z-index: 1; margin-bottom: -10px; padding: 8px 0 10px; background: inherit;
+}
+body.controls-top #approval .ap-foot:has(.ap-btn:not([hidden])) { top: -10px; bottom: auto; margin: -10px 0 0; padding: 10px 0 8px; }
+/* a question answered with its choices or a typed answer has no button row: no empty band under it */
+#approval .ap-foot:not(:has(.ap-btn:not([hidden]))):has(.ap-time:empty) { display: none; }
+
+/* smaller type and buttons: the card's sizes were chosen for a tablet-sized Android panel */
+#approval .ap-head { font-size: 11px; gap: 6px; }
+#approval .ap-logo { font-size: 13px; }
+#approval .ap-context, #approval .ap-count, #approval .ap-desc, #approval .ap-pattern, #approval .ap-risk { font-size: 11px; }
+#approval .ap-tool { font-size: 17px; }
+#approval .ap-time { font-size: 11px; }
+#approval .ap-btn { min-width: 96px; padding: 9px 14px; border-radius: 11px; font-size: 14px; }
+#approval .ap-opt { padding: 8px 12px; border-radius: 11px; font-size: 13px; }
+#approval .ap-opt small { font-size: 11px; }
+#approval .ap-custom input { padding: 8px 12px; border-radius: 11px; font-size: 14px; }
+#approval .ap-custom .ap-btn { padding: 8px 14px; font-size: 13px; }
+#approval .ap-detail-toggle { font-size: 11px; }

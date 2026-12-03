@@ -29,7 +29,7 @@ xcb -project PhoneBox.xcodeproj -scheme PhoneBox -configuration Release \
   build
 
 # The bundle must carry the panel, the shim and the icon, target iOS 27 and register the pairing scheme.
-for f in Info.plist PanelShim.js Assets.car www/index.html www/main.js www/style.css www/widgets/basic.js www/widgets/dictate.js; do
+for f in Info.plist PanelShim.js PanelIOS.css Assets.car www/index.html www/main.js www/style.css www/widgets/basic.js www/widgets/dictate.js; do
   test -f "$app/$f" || { echo "error: $f is missing from the app bundle" >&2; exit 1; }
 done
 plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }

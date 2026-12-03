@@ -181,7 +181,8 @@ PhoneBox/
 ├── Pairing/                   claim flow, Keychain-backed store, QR scanner
 ├── USB/                       loopback relay with nonce-authenticated pipes
 ├── Storage/                   Keychain
-└── Resources/PanelShim.js     fetch('/agent/…') → native proxy; window.Android → native bridge
+├── Resources/PanelShim.js     fetch('/agent/…') → native proxy; window.Android → native bridge
+└── Resources/PanelIOS.css     iPhone-sized fixes to the panel (prompt card scrolling, type size), injected at load
 PhoneBoxKit/                   testable rules: pairing links, proxy allowlist, failover, USB handshake, SSE, bridge input
 www/                           the panel (vendored)
 ```

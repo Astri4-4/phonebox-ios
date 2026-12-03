@@ -19,8 +19,9 @@ targets:
     sources:
       - path: PhoneBox
         excludes:
-          - "Resources/PanelShim.js"
-      - path: PhoneBox/Resources/PanelShim.js
+          - "Resources/**"
+      # PanelShim.js and PanelIOS.css are injected into the panel at runtime: bundle resources, not sources
+      - path: PhoneBox/Resources
         buildPhase: resources
       # The web panel (vendored from upstream, see scripts/sync-panel.sh), copied whole to PhoneBox.app/www.
       - path: www
@@ -62,7 +63,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.phonebox-ios.PhoneBox
         PRODUCT_NAME: PhoneBox
-        MARKETING_VERSION: "1.0.2"
+        MARKETING_VERSION: "1.0.3"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"

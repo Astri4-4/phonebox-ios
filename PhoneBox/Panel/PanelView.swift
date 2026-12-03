@@ -111,6 +111,14 @@ struct PanelView: UIViewRepresentable {
                 forMainFrameOnly: true
             ))
             controller.addScriptMessageHandler(proxyHandler, contentWorld: .page, name: PanelProxyHandler.messageName)
+            // iPhone-sized adjustments to the vendored panel, after its own style.css so the same selectors win
+            if let css = Self.bundledText("PanelIOS", "css") {
+                controller.addUserScript(WKUserScript(
+                    source: "(function(){var s=document.createElement('style');s.id='phonebox-ios';s.textContent=\(NativeBridge.quote(css));document.head.appendChild(s);})();",
+                    injectionTime: .atDocumentEnd,
+                    forMainFrameOnly: true
+                ))
+            }
 
             let webView = WKWebView(frame: .zero, configuration: configuration)
             webView.navigationDelegate = self
@@ -154,14 +162,13 @@ struct PanelView: UIViewRepresentable {
             webView = nil
         }
 
+        private static func bundledText(_ name: String, _ ext: String) -> String? {
+            guard let url = Bundle.main.url(forResource: name, withExtension: ext) else { return nil }
+            return try? String(contentsOf: url, encoding: .utf8)
+        }
+
         private static func panelShim(bridgeKey: String, methods: [String]) -> String {
-            let source: String
-            if let url = Bundle.main.url(forResource: "PanelShim", withExtension: "js"),
-               let text = try? String(contentsOf: url, encoding: .utf8) {
-                source = text
-            } else {
-                source = ""
-            }
+            let source = bundledText("PanelShim", "js") ?? ""
             let quotedKey = bridgeKey.replacingOccurrences(of: "'", with: "")
             let list = (try? JSONSerialization.data(withJSONObject: methods)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
             return "window.__phoneboxBridgeKey = '\(quotedKey)';\nwindow.__phoneboxBridgeMethods = \(list);\n" + source

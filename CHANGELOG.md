@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.3]
+
+### Fixed
+- The AI agent prompt (Claude Code questions and permission requests) scrolls as a whole, so a long question and
+  every answer can be reached on an iPhone in landscape; Allow / Deny stay pinned while a long command scrolls.
+- Smaller text and buttons in that prompt, and no iOS text enlargement in landscape (`PanelIOS.css`, injected
+  by the app; the vendored panel stays unchanged).
+
 ## [1.0.2]
 
 ### Changed

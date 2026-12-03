@@ -88,14 +88,21 @@ window.
 
 ## Pair with your computer
 
-1. Install the [PhoneBox desktop agent](https://github.com/ersinkoc/phonebox#1-install-the-desktop-agent).
-2. Open its settings (tray icon, or <http://127.0.0.1:8765>), turn on **General › Wi-Fi & Tailscale › Let the
-   phone connect without the USB cable**, click **Save**, then **Restart to apply**.
-3. Choose **Pair a phone over Wi-Fi**. Scan the QR code with this app (or with the Camera app: the link opens
-   PhoneBox), or copy the link and use **Paste a pairing link**.
-4. Check that the code on the phone matches the one next to the QR code, then tap **Pair**.
+The QR code comes from the **desktop agent on your computer**, not from this app.
 
-Allow **Local Network** access when iOS asks: without it every request to a LAN address fails. Only private LAN
+1. Install the [PhoneBox desktop agent](https://github.com/ersinkoc/phonebox#1-install-the-desktop-agent) on the
+   computer.
+2. On the computer, open the agent's settings: <http://127.0.0.1:8765> in a browser, or the tray icon on Windows.
+3. In **General**, scroll to **Wi-Fi & Tailscale** and turn on **Let the phone connect without the USB cable**.
+   Click **Save**, then **Restart to apply** at the top. The line next to **Pair a phone over Wi-Fi** then says
+   "Listening on port 8766". Allow the agent through the firewall if asked.
+4. Click **Pair a phone over Wi-Fi**. The window shows **two QR codes**: the first downloads the Android app (ignore
+   it), the **second pairs**. Scan the second with this app (**Scan the pairing QR code**) or with the Camera app
+   (the link opens PhoneBox). You can also copy its link and use **Paste a pairing link**.
+5. Check that the code on the phone matches the one in that window, then tap **Pair**. A pairing code works once
+   and expires after 5 minutes; click **Pair a phone over Wi-Fi** again for a new one.
+
+The iPhone and the computer must be on the same Wi-Fi network, or both on Tailscale. Allow **Local Network** access when iOS asks: without it every request to a LAN address fails. Only private LAN
 addresses (10/8, 172.16/12, 192.168/16) and Tailscale addresses (100.64/10) are accepted from a pairing link.
 
 Edit pages on the computer under **Pages**. Swipe or tap the page dots to move between them. The `⋯` button lists

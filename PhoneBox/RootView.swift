@@ -56,7 +56,9 @@ private struct PanelScreen: View {
             // that computer's layout), pairing or forgetting one (the others to ask), pairing the same computer again
             // (new addresses or token), or a new pick (the computer to go back to, even when the pick is the computer
             // already on screen). An outstanding probe or pick check of the old client is discarded.
-            PanelBody(computer: computer, others: pairing.others, preferred: pairing.pickElsewhere, status: usbStatus)
+            PanelBody(computer: computer, others: pairing.others, preferred: pairing.pickElsewhere, status: usbStatus) {
+                showingOptions = true
+            }
                 .id(PanelIdentity(shown: computer, pick: pairing.preferredID, paired: pairing.computers))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -73,22 +75,42 @@ private struct PanelBody: View {
     let others: [PairedComputer]
     let preferred: PairedComputer?
     let status: USBStatus
+    let showOptions: () -> Void
     @EnvironmentObject private var pairing: PairingStore
     @StateObject private var usb: USBLink
 
-    init(computer: PairedComputer, others: [PairedComputer], preferred: PairedComputer?, status: USBStatus) {
+    init(
+        computer: PairedComputer,
+        others: [PairedComputer],
+        preferred: PairedComputer?,
+        status: USBStatus,
+        showOptions: @escaping () -> Void
+    ) {
         self.computer = computer
         self.others = others
         self.preferred = preferred
         self.status = status
+        self.showOptions = showOptions
         _usb = StateObject(wrappedValue: USBLink(computer: computer))
     }
 
     var body: some View {
-        PanelView(computer: computer, others: others, preferred: preferred, usb: usb) { from, found in
+        PanelView(computer: computer, others: others, preferred: preferred, usb: usb, host: host) { from, found in
             pairing.follow(from: from, to: found.id)
         }
         .onReceive(usb.$isConnected) { status.isConnected = $0 }
+    }
+
+    /// The panel's computer list and its switch, forget and connection buttons (Android's pcs/selectPc/forgetPc).
+    /// Switching and forgetting wait for the bridge call to return: either one builds the panel again.
+    private var host: NativeBridge.Host {
+        let pairing = pairing
+        return NativeBridge.Host(
+            computers: { pairing.computers.map { (id: $0.id, name: $0.name, active: $0.id == pairing.computer?.id) } },
+            select: { id in _ = Task { @MainActor in pairing.choose(id) } },
+            forget: { id in _ = Task { @MainActor in pairing.forget(id) } },
+            showOptions: showOptions
+        )
     }
 }
 

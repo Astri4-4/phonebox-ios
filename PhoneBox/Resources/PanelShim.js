@@ -132,3 +132,30 @@
     return proxy(input, init);
   };
 })();
+
+// window.Android for the panel (main.js `bridge`). Android's bridge answers synchronously; the only synchronous way
+// from a WKWebView page to native code is the prompt() panel, so each method sends prompt('phonebox-bridge', call)
+// and NativeBridge answers with the JSON of the result. Native code checks the frame and the key; this script runs
+// in the main frame only, so a widget's iframe has no window.Android at all.
+(function () {
+  'use strict';
+
+  var TAG = 'phonebox-bridge';
+  var nativePrompt = window.prompt.bind(window);
+  var methods = window.__phoneboxBridgeMethods || [];
+  var android = {};
+
+  methods.forEach(function (name) {
+    android[name] = function () {
+      var args = Array.prototype.slice.call(arguments);
+      var key = args.shift();
+      var reply = nativePrompt(TAG, JSON.stringify({ k: key, m: name, a: args }));
+      if (reply === null || reply === undefined) return undefined;
+      try { return JSON.parse(reply); } catch (_) { return undefined; }
+    };
+  });
+
+  // main.js passes window.__phoneboxKey with every call, as on Android
+  window.__phoneboxKey = window.__phoneboxBridgeKey || '';
+  Object.defineProperty(window, 'Android', { value: Object.freeze(android), writable: false, configurable: false });
+})();

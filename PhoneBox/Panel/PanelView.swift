@@ -14,10 +14,12 @@ struct PanelView: UIViewRepresentable {
     /// The user's own pick when this is another computer: asked now and then, and returned to once it answers.
     let preferred: PairedComputer?
     let usb: USBLink
+    /// What the native `window.Android` bridge may do with the pairings and the options sheet.
+    let host: NativeBridge.Host
     let onSwitch: @MainActor (_ from: String, _ to: PairedComputer) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(computer: computer, others: others, preferred: preferred, usb: usb, onSwitch: onSwitch)
+        Coordinator(computer: computer, others: others, preferred: preferred, usb: usb, host: host, onSwitch: onSwitch)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -30,21 +32,25 @@ struct PanelView: UIViewRepresentable {
         coordinator.shutdown()
     }
 
+    @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         private let client: AgentClient
         private let usb: USBLink
         private let schemeHandler: PanelSchemeHandler
         private let proxyHandler: PanelProxyHandler
         private let bridgeKey: String
+        private let bridge: NativeBridge
+        private var stream: AgentStream?
         private var webView: WKWebView?
         private var loaded = false
-        private var resumeObserver: NSObjectProtocol?
+        private var observers: [NSObjectProtocol] = []
 
         init(
             computer: PairedComputer,
             others: [PairedComputer],
             preferred: PairedComputer?,
             usb: USBLink,
+            host: NativeBridge.Host,
             onSwitch: @escaping @MainActor (_ from: String, _ to: PairedComputer) -> Void
         ) {
             let client = AgentClient(computer: computer, others: others, preferred: preferred, onSwitch: onSwitch)
@@ -54,11 +60,35 @@ struct PanelView: UIViewRepresentable {
             self.schemeHandler = PanelSchemeHandler(client: client)
             self.proxyHandler = PanelProxyHandler(client: client, bridgeKey: key)
             self.bridgeKey = key
+            self.bridge = NativeBridge(client: client, host: host)
             super.init()
-            // iOS suspends the app in the background: failures before and after that are not one outage
-            resumeObserver = NotificationCenter.default.addObserver(
-                forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
-            ) { [weak client] _ in client?.appResumed() }
+            stream = AgentStream(client: client) { [weak self] event, data in
+                self?.webView?.evaluateJavaScript(
+                    "window.onAgentStream && window.onAgentStream(\(NativeBridge.quote(event)), \(NativeBridge.quote(data)))"
+                )
+            }
+            let center = NotificationCenter.default
+            // iOS suspends the app in the background: failures before and after that are not one outage. The panel is
+            // told, as Android's onPause/onResume tell it, so it stops polling and catches up at once on return.
+            observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.resume() }
+            })
+            observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.pause() }
+            })
+        }
+
+        private func resume() {
+            client.appResumed()
+            bridge.resumed()
+            stream?.start()
+            webView?.evaluateJavaScript("window.onAppPause && window.onAppPause(false)")
+        }
+
+        private func pause() {
+            stream?.stop()
+            bridge.paused()
+            webView?.evaluateJavaScript("window.onAppPause && window.onAppPause(true)")
         }
 
         func makeWebView() -> WKWebView {
@@ -72,7 +102,7 @@ struct PanelView: UIViewRepresentable {
             configuration.defaultWebpagePreferences.allowsContentJavaScript = true
 
             let controller = configuration.userContentController
-            let shim = Self.panelShim(bridgeKey: bridgeKey)
+            let shim = Self.panelShim(bridgeKey: bridgeKey, methods: NativeBridge.methods)
             controller.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
             let languages = Self.languagesJSON()
             controller.addUserScript(WKUserScript(
@@ -94,7 +124,10 @@ struct PanelView: UIViewRepresentable {
             webView.allowsLinkPreview = false
 
             self.webView = webView
+            bridge.webView = webView
+            bridge.resumed()
             usb.start()
+            if UIApplication.shared.applicationState != .background { stream?.start() }
             load(webView)
             return webView
         }
@@ -107,8 +140,11 @@ struct PanelView: UIViewRepresentable {
         }
 
         func shutdown() {
-            if let resumeObserver { NotificationCenter.default.removeObserver(resumeObserver) }
-            resumeObserver = nil
+            for observer in observers { NotificationCenter.default.removeObserver(observer) }
+            observers = []
+            stream?.stop()
+            stream = nil
+            bridge.paused()
             usb.stop()
             client.invalidate()
             webView?.stopLoading()
@@ -118,7 +154,7 @@ struct PanelView: UIViewRepresentable {
             webView = nil
         }
 
-        private static func panelShim(bridgeKey: String) -> String {
+        private static func panelShim(bridgeKey: String, methods: [String]) -> String {
             let source: String
             if let url = Bundle.main.url(forResource: "PanelShim", withExtension: "js"),
                let text = try? String(contentsOf: url, encoding: .utf8) {
@@ -127,7 +163,8 @@ struct PanelView: UIViewRepresentable {
                 source = ""
             }
             let quotedKey = bridgeKey.replacingOccurrences(of: "'", with: "")
-            return "window.__phoneboxBridgeKey = '\(quotedKey)';\n" + source
+            let list = (try? JSONSerialization.data(withJSONObject: methods)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+            return "window.__phoneboxBridgeKey = '\(quotedKey)';\nwindow.__phoneboxBridgeMethods = \(list);\n" + source
         }
 
         private static func languagesJSON() -> String {
@@ -158,6 +195,25 @@ struct PanelView: UIViewRepresentable {
                 UIApplication.shared.open(url)
             }
             decisionHandler(.cancel)
+        }
+
+        /// The synchronous `window.Android` channel (see NativeBridge): answered only for the panel's own main frame.
+        func webView(
+            _ webView: WKWebView,
+            runJavaScriptTextInputPanelWithPrompt prompt: String,
+            defaultText: String?,
+            initiatedByFrame frame: WKFrameInfo,
+            completionHandler: @escaping (String?) -> Void
+        ) {
+            guard prompt == NativeBridge.promptTag,
+                  frame.isMainFrame,
+                  frame.securityOrigin.protocol == PanelSchemeHandler.scheme,
+                  frame.securityOrigin.host == PanelSchemeHandler.host,
+                  let payload = defaultText else {
+                completionHandler(nil)
+                return
+            }
+            completionHandler(bridge.answer(payload, key: bridgeKey))
         }
 
         func webView(

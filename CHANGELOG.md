@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to PhoneBox for iOS 27. The format follows [Keep a Changelog](https://keepachangelog.com/),
+and versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [1.0.0]
+
+First release of the iOS 27 port of [PhoneBox](https://github.com/ersinkoc/phonebox), built on its experimental
+iOS companion and its web panel (upstream commit `f87e41c`).
+
+### Added
+- Native `window.Android` bridge: battery report, screen brightness, flashlight, haptics and vibration patterns,
+  dictation (Speech framework), trackpad, forced orientation, keep-awake standby, 12/24-hour clock, computer
+  list and switching, connection settings and GitHub pull request links.
+- Live event stream (`/api/stream`) with polling fallback, Wi-Fi rotation to prefer USB, and pause/resume
+  notices to the panel.
+- `phonebox://pair` links open the app's pairing confirmation from the Camera app, Safari or Messages.
+- App icon.
+- GitHub Actions pipeline: PhoneBoxKit tests on Linux, unsigned IPA on the `xcode-27` runner, an optional signed
+  IPA from repository secrets, and GitHub releases for `v*` tags.
+- `scripts/build-ipa.sh`, `scripts/sync-panel.sh` and `tools/make-icon.py`.
+
+### Changed
+- iOS 27 minimum, built with Xcode 27. The iOS 15 compatibility layer is removed in favour of `NavigationStack`,
+  `LabeledContent` and presentation detents.
+- The panel is a folder resource in the app bundle instead of a copy script.

@@ -72,50 +72,145 @@ final class AgentClient {
     }
 
     /// `method` is GET or POST and `pathAndQuery` starts with "/" (checked by `request`).
+    ///
+    /// The cable first: the relay at 127.0.0.1:8767 only listens while an authenticated USB pipe exists, so without one
+    /// the connection is refused at once. Then the Wi-Fi/Tailscale address that answered last (see `HostChoice`), or the
+    /// first of them to answer a quick search. A GET whose address went silent is tried once more on a newly found
+    /// address; a POST only when its connection was never made, as it may already have run its command.
     private func send(method upper: String, pathAndQuery: String, body: Data?, contentType: String?) async -> AgentReply? {
+        // A POST can start a macro or toggle a switch: it gets the agent's long timeout, like on Android.
+        let timeout: TimeInterval = upper == "POST" ? 30 : 8
+        switch await attempt(host: Self.usbHost, port: Int(USBLink.proxyPort), method: upper, pathAndQuery: pathAndQuery,
+                             body: body, contentType: contentType, timeout: timeout) {
+        case .success(let reply):
+            setRoute("usb")
+            return reply
+        case .failure(let error):
+            guard HostChoice.mayRetry(method: upper, after: error) else { return nil }
+        }
 
-        // The cable first, then the addresses from the pairing link. The relay at 127.0.0.1:8767 only
-        // listens while an authenticated USB pipe exists; otherwise the connection is refused at once and
-        // the Wi-Fi address is tried with no noticeable delay.
-        for endpoint in endpoints {
-            guard let url = URL(string: "https://\(endpoint.host):\(endpoint.port)\(pathAndQuery)") else { continue }
-            var request = URLRequest(url: url)
-            request.httpMethod = upper
-            // A POST can start a macro or toggle a switch: it gets the agent's long timeout, like on Android.
-            request.timeoutInterval = upper == "POST" ? 30 : 8
-            identify(&request, token: computer.token)
-            if let contentType { request.setValue(contentType, forHTTPHeaderField: "Content-Type") }
-            if let body { request.httpBody = body }
-
-            do {
-                let (response, data) = try await pinned.data(for: request)
-                setRoute(endpoint.host == "127.0.0.1" ? "usb" : "wifi")
-                let status = response.statusCode
-                if !(100...599).contains(status) || (300..<400).contains(status) {
-                    return AgentReply(
-                        status: 502,
-                        contentType: "application/json",
-                        body: Data("{\"error\":\"unexpected response\"}".utf8)
-                    )
-                }
-                return AgentReply(
-                    status: status,
-                    contentType: response.value(forHTTPHeaderField: "Content-Type"),
-                    body: data
-                )
-            } catch {
-                // A POST may already have run on the computer even though the answer never arrived: never send
-                // the same command to another address. Only a connection that was never made is retried.
-                if upper == "POST" {
-                    if let urlError = error as? URLError,
-                       urlError.code == .cannotConnectToHost || urlError.code == .cannotFindHost {
-                        continue
-                    }
-                    return nil
-                }
+        var tried: Set<String> = []
+        for _ in 0..<2 {
+            guard let host = await wifiHost(excluding: tried) else { return nil }
+            tried.insert(host)
+            switch await attempt(host: host, port: computer.port, method: upper, pathAndQuery: pathAndQuery,
+                                 body: body, contentType: contentType, timeout: timeout) {
+            case .success(let reply):
+                remember(host)
+                setRoute("wifi")
+                return reply
+            case .failure(let error):
+                if HostChoice.isUnreachable(error) { forget(host) }
+                guard HostChoice.mayRetry(method: upper, after: error) else { return nil }
             }
         }
         return nil
+    }
+
+    private static let usbHost = "127.0.0.1"
+
+    private func attempt(
+        host: String, port: Int, method: String, pathAndQuery: String, body: Data?, contentType: String?, timeout: TimeInterval
+    ) async -> Result<AgentReply, Error> {
+        guard let url = URL(string: "https://\(host):\(port)\(pathAndQuery)") else { return .failure(URLError(.badURL)) }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.timeoutInterval = timeout
+        identify(&request, token: computer.token)
+        if let contentType { request.setValue(contentType, forHTTPHeaderField: "Content-Type") }
+        if let body { request.httpBody = body }
+        do {
+            let (response, data) = try await pinned.data(for: request)
+            let status = response.statusCode
+            if !(100...599).contains(status) || (300..<400).contains(status) {
+                return .success(AgentReply(status: 502, contentType: "application/json",
+                                           body: Data("{\"error\":\"unexpected response\"}".utf8)))
+            }
+            return .success(AgentReply(status: status, contentType: response.value(forHTTPHeaderField: "Content-Type"), body: data))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    // MARK: - Which Wi-Fi/Tailscale address
+
+    /// The address that answered last, kept per computer across launches (it is not secret).
+    private var knownHost: String?
+    private var search: Task<String?, Never>?
+    private var hostKey: String { "phonebox.host.\(computer.id)" }
+
+    /// The address to send to: the one that answered last, else the first to answer a search of all of them.
+    private func wifiHost(excluding tried: Set<String>) async -> String? {
+        if let known = rememberedHost(excluding: tried) { return known }
+        let running = searchTask(excluding: tried)
+        let found = await running.value
+        endSearch(running)
+        if let found { remember(found) }
+        return found.flatMap { tried.contains($0) ? nil : $0 }
+    }
+
+    private func rememberedHost(excluding tried: Set<String>) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        if knownHost == nil {
+            knownHost = HostChoice.preferred(UserDefaults.standard.string(forKey: hostKey), in: computer.hosts)
+        }
+        guard let known = knownHost, !tried.contains(known) else { return nil }
+        return known
+    }
+
+    /// Requests that need an address at the same time share one search.
+    private func searchTask(excluding tried: Set<String>) -> Task<String?, Never> {
+        lock.lock()
+        defer { lock.unlock() }
+        if let search { return search }
+        let candidates = computer.hosts.filter { !tried.contains($0) }
+        let task = Task { await self.firstToAnswer(candidates) }
+        search = task
+        return task
+    }
+
+    private func endSearch(_ task: Task<String?, Never>) {
+        lock.lock()
+        if search == task { search = nil }
+        lock.unlock()
+    }
+
+    /// Asks every address at once with a short timeout; the first that answers as this computer wins. A dead VPN or
+    /// tunnel address then costs nothing instead of a full timeout on every request.
+    private func firstToAnswer(_ hosts: [String]) async -> String? {
+        await withTaskGroup(of: String?.self) { group -> String? in
+            for host in hosts {
+                group.addTask {
+                    guard let url = URL(string: "https://\(host):\(self.computer.port)/api/state") else { return nil }
+                    var request = URLRequest(url: url)
+                    request.timeoutInterval = 3
+                    self.identify(&request, token: self.computer.token)
+                    guard let (response, _) = try? await self.pinned.data(for: request), response.statusCode == 200 else { return nil }
+                    return host
+                }
+            }
+            for await host in group {
+                if let host { group.cancelAll(); return host }
+            }
+            return nil
+        }
+    }
+
+    private func remember(_ host: String) {
+        lock.lock()
+        let changed = knownHost != host
+        knownHost = host
+        lock.unlock()
+        if changed { UserDefaults.standard.set(host, forKey: hostKey) }
+    }
+
+    private func forget(_ host: String) {
+        lock.lock()
+        let was = knownHost == host
+        if was { knownHost = nil }
+        lock.unlock()
+        if was { UserDefaults.standard.removeObject(forKey: hostKey) }
     }
 
     var lastRoute: String {
@@ -130,9 +225,11 @@ final class AgentClient {
         lock.unlock()
     }
 
-    /// Opens `/api/stream` (server-sent events) on the first endpoint that answers: the cable, then Wi-Fi. Returns the
+    /// Opens `/api/stream` (server-sent events): the cable, then the Wi-Fi address chosen as for requests. Returns the
     /// route and the open body, or the HTTP status of a refusal (nil status: nothing answered).
     func openStream(path: String = "/api/stream") async -> Result<(route: String, bytes: URLSession.AsyncBytes), StreamRefusal> {
+        var endpoints = [(host: Self.usbHost, port: Int(USBLink.proxyPort))]
+        if let host = await wifiHost(excluding: []) { endpoints.append((host: host, port: computer.port)) }
         for endpoint in endpoints {
             guard !Task.isCancelled else { break }
             guard let url = URL(string: "https://\(endpoint.host):\(endpoint.port)\(path)") else { continue }
@@ -140,24 +237,25 @@ final class AgentClient {
             request.timeoutInterval = 15
             request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
             identify(&request, token: computer.token)
-            guard let (response, bytes) = try? await streamSession.bytes(for: request) else { continue }
+            let response: HTTPURLResponse
+            let bytes: URLSession.AsyncBytes
+            do {
+                (response, bytes) = try await streamSession.bytes(for: request)
+            } catch {
+                if endpoint.host != Self.usbHost, HostChoice.isUnreachable(error) { forget(endpoint.host) }
+                continue
+            }
             guard response.statusCode == 200 else {
                 bytes.task.cancel()
                 return .failure(StreamRefusal(status: response.statusCode))
             }
-            return .success((endpoint.host == "127.0.0.1" ? "usb" : "wifi", bytes))
+            return .success((endpoint.host == Self.usbHost ? "usb" : "wifi", bytes))
         }
         return .failure(StreamRefusal(status: nil))
     }
 
     struct StreamRefusal: Error {
         let status: Int?
-    }
-
-    /// The USB relay's loopback address, then the paired computer's Wi-Fi/Tailscale addresses.
-    private var endpoints: [(host: String, port: Int)] {
-        [(host: "127.0.0.1", port: Int(USBLink.proxyPort))]
-            + computer.hosts.map { (host: $0, port: computer.port) }
     }
 
     private func identify(_ request: inout URLRequest, token: String) {

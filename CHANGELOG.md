@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Wi-Fi connection after pairing: a computer with a VPN or tunnel address (WireGuard, NordLynx) listed before
+  its Wi-Fi address made every request wait out the dead address, longer than the panel waits, so the panel
+  stayed offline and commands were lost. The app now remembers the address that answered and searches all of
+  them at once when it has none.
+
 ## [1.0.0]
 
 First release of the iOS 27 port of [PhoneBox](https://github.com/ersinkoc/phonebox), built on its experimental

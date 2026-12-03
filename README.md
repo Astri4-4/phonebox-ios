@@ -93,7 +93,8 @@ The QR code comes from the **desktop agent on your computer**, not from this app
 1. Install the [PhoneBox desktop agent](https://github.com/ersinkoc/phonebox#1-install-the-desktop-agent) on the
    computer.
 2. On the computer, open the agent's settings: <http://127.0.0.1:8765> in a browser, or the tray icon on Windows.
-3. In **General**, scroll to **Wi-Fi & Tailscale** and turn on **Let the phone connect without the USB cable**.
+3. Open **System › Wi-Fi & Tailscale** (direct link: <http://127.0.0.1:8765/#s/system/wifi>; older agents have it
+   under **General**) and turn on **Let the phone connect without the USB cable**.
    Click **Save**, then **Restart to apply** at the top. The line next to **Pair a phone over Wi-Fi** then says
    "Listening on port 8766". Allow the agent through the firewall if asked.
 4. Click **Pair a phone over Wi-Fi**. The window shows **two QR codes**: the first downloads the Android app (ignore

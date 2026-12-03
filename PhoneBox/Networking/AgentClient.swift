@@ -25,6 +25,8 @@ final class AgentClient {
     private let preferred: PairedComputer?
     private let onSwitch: @MainActor (_ from: String, _ to: PairedComputer) -> Void
     private let pinned: PinnedSession
+    /// The live stream's own session: it stays open far longer than any request may take.
+    private let streamSession: PinnedSession
     private let deviceID: String
     private let appVersion: String
     private let model: String
@@ -34,6 +36,8 @@ final class AgentClient {
     private var probing = false
     private var checkingPreferred = false
     private var invalidated = false
+    /// How the last answer arrived: "usb", "wifi", or "none" after a failure (the bridge's `transport()`).
+    private var route = "none"
     /// Counts answers from the computer on screen. A probe started before one of them is stale: the computer is back,
     /// so whatever the probe finds must not take its place.
     private var activeAnswers = 0
@@ -49,6 +53,7 @@ final class AgentClient {
         self.preferred = preferred.flatMap { pick in others.first { $0.id == pick.id } }
         self.onSwitch = onSwitch
         self.pinned = PinnedSession(pin: computer.fingerprint, timeout: 8)
+        self.streamSession = PinnedSession(pin: computer.fingerprint, timeout: 15, resourceTimeout: 24 * 3600)
         self.deviceID = DeviceIdentity.deviceID
         self.appVersion = DeviceIdentity.appVersion
         self.model = DeviceIdentity.model
@@ -62,7 +67,7 @@ final class AgentClient {
         let upper = method.uppercased()
         guard upper == "GET" || upper == "POST", pathAndQuery.hasPrefix("/") else { return nil }
         let reply = await send(method: upper, pathAndQuery: pathAndQuery, body: body, contentType: contentType)
-        if reply == nil { activeFailed() } else { activeAnswered() }
+        if reply == nil { setRoute("none"); activeFailed() } else { activeAnswered() }
         return reply
     }
 
@@ -84,6 +89,7 @@ final class AgentClient {
 
             do {
                 let (response, data) = try await pinned.data(for: request)
+                setRoute(endpoint.host == "127.0.0.1" ? "usb" : "wifi")
                 let status = response.statusCode
                 if !(100...599).contains(status) || (300..<400).contains(status) {
                     return AgentReply(
@@ -110,6 +116,42 @@ final class AgentClient {
             }
         }
         return nil
+    }
+
+    var lastRoute: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return route
+    }
+
+    private func setRoute(_ value: String) {
+        lock.lock()
+        route = value
+        lock.unlock()
+    }
+
+    /// Opens `/api/stream` (server-sent events) on the first endpoint that answers: the cable, then Wi-Fi. Returns the
+    /// route and the open body, or the HTTP status of a refusal (nil status: nothing answered).
+    func openStream(path: String = "/api/stream") async -> Result<(route: String, bytes: URLSession.AsyncBytes), StreamRefusal> {
+        for endpoint in endpoints {
+            guard !Task.isCancelled else { break }
+            guard let url = URL(string: "https://\(endpoint.host):\(endpoint.port)\(path)") else { continue }
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 15
+            request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+            identify(&request, token: computer.token)
+            guard let (response, bytes) = try? await streamSession.bytes(for: request) else { continue }
+            guard response.statusCode == 200 else {
+                bytes.task.cancel()
+                return .failure(StreamRefusal(status: response.statusCode))
+            }
+            return .success((endpoint.host == "127.0.0.1" ? "usb" : "wifi", bytes))
+        }
+        return .failure(StreamRefusal(status: nil))
+    }
+
+    struct StreamRefusal: Error {
+        let status: Int?
     }
 
     /// The USB relay's loopback address, then the paired computer's Wi-Fi/Tailscale addresses.
@@ -213,5 +255,6 @@ final class AgentClient {
         invalidated = true
         lock.unlock()
         pinned.invalidate()
+        streamSession.invalidate()
     }
 }

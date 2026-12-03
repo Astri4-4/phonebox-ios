@@ -67,11 +67,12 @@ final class PinnedSession {
     private let delegate: PinnedTrustDelegate
     private let session: URLSession
 
-    init(pin: String, timeout: TimeInterval) {
+    /// `resourceTimeout` caps a whole transfer; the live event stream passes a long one, as it stays open.
+    init(pin: String, timeout: TimeInterval, resourceTimeout: TimeInterval? = nil) {
         let delegate = PinnedTrustDelegate(pin: pin)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = timeout
-        configuration.timeoutIntervalForResource = max(timeout, 30)
+        configuration.timeoutIntervalForResource = resourceTimeout ?? max(timeout, 30)
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.httpShouldSetCookies = false
         configuration.urlCache = nil
@@ -87,6 +88,16 @@ final class PinnedSession {
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         return (http, data)
+    }
+
+    /// An open response whose body is read as it arrives (the agent's server-sent events).
+    func bytes(for request: URLRequest) async throws -> (HTTPURLResponse, URLSession.AsyncBytes) {
+        let (bytes, response) = try await session.bytes(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            bytes.task.cancel()
+            throw URLError(.badServerResponse)
+        }
+        return (http, bytes)
     }
 
     func invalidate() {

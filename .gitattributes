@@ -1,0 +1,3 @@
+# The panel is vendored from upstream (scripts/sync-panel.sh)
+www/** linguist-vendored
+*.png binary

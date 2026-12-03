@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.4]
+
+### Changed
+- The AI agent prompt's text is about 20 % smaller again (title 14 px, answers 11.5 px, question 10 px), including
+  the project and path line.
+
 ## [1.0.3]
 
 ### Fixed

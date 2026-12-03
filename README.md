@@ -106,8 +106,9 @@ The QR code comes from the **desktop agent on your computer**, not from this app
 The iPhone and the computer must be on the same Wi-Fi network, or both on Tailscale. Allow **Local Network** access when iOS asks: without it every request to a LAN address fails. Only private LAN
 addresses (10/8, 172.16/12, 192.168/16) and Tailscale addresses (100.64/10) are accepted from a pairing link.
 
-Edit pages on the computer under **Pages**. Swipe or tap the page dots to move between them. The `⋯` button lists
-the paired computers, their certificate and check code, the USB state, and **Forget this computer**.
+Edit pages on the computer under **Pages**. Swipe or tap the page dots to move between them. The panel fills the
+whole screen, with no status bar or bar of the app's own. To reach the paired computers, their certificate and check
+code, the USB state and **Forget this computer**, long-press a page to open the overview, then tap **Wi-Fi**.
 
 ### USB cable
 
@@ -217,8 +218,8 @@ www/                           the panel (vendored)
 
 - iOS suspends apps in the background. The panel is a foreground app: keep it in front, for example with Guided
   Access, and plugged in.
-- The agent lists a USB connection as Wi-Fi, because USB reuses its Wi-Fi listener. The app's own options sheet
-  shows the real state.
+- The agent lists a USB connection as Wi-Fi, because USB reuses its Wi-Fi listener. The app's own computers sheet
+  (overview › **Wi-Fi**) shows the real state.
 - There is no App Store build. Use the unsigned IPA with a sideloading tool, or the signed pipeline with your own
   developer account.
 

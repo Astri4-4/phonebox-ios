@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.2]
+
+### Changed
+- The panel is truly full screen: no app bar, status bar or home indicator. The paired computers sheet opens
+  from the panel's overview (long-press a page, then **Wi-Fi**), or with the VoiceOver action "Paired computers".
+
 ## [1.0.1]
 
 ### Fixed

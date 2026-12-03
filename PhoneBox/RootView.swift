@@ -37,31 +37,23 @@ private struct PanelScreen: View {
     @StateObject private var usbStatus = USBStatus()
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Spacer(minLength: 0)
-                Button {
-                    showingOptions = true
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.system(size: 19))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Paired computers")
-            }
-            .padding(.horizontal, 4)
-            .background(.bar)
-            // A new identity builds the panel again with a fresh client and USB link: switching computers (a page with
-            // that computer's layout), pairing or forgetting one (the others to ask), pairing the same computer again
-            // (new addresses or token), or a new pick (the computer to go back to, even when the pick is the computer
-            // already on screen). An outstanding probe or pick check of the old client is discarded.
-            PanelBody(computer: computer, others: pairing.others, preferred: pairing.pickElsewhere, status: usbStatus) {
-                showingOptions = true
-            }
-                .id(PanelIdentity(shown: computer, pick: pairing.preferredID, paired: pairing.computers))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // A new identity builds the panel again with a fresh client and USB link: switching computers (a page with
+        // that computer's layout), pairing or forgetting one (the others to ask), pairing the same computer again
+        // (new addresses or token), or a new pick (the computer to go back to, even when the pick is the computer
+        // already on screen). An outstanding probe or pick check of the old client is discarded.
+        //
+        // The panel is the whole screen, with no bar of the app's own: the computers sheet opens from the panel's
+        // overview (long-press a page, then its connection button, which calls the bridge's connectionSettings).
+        PanelBody(computer: computer, others: pairing.others, preferred: pairing.pickElsewhere, status: usbStatus) {
+            showingOptions = true
         }
+        .id(PanelIdentity(shown: computer, pick: pairing.preferredID, paired: pairing.computers))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black)
+        .ignoresSafeArea()
+        .statusBarHidden(true)
+        .persistentSystemOverlays(.hidden)
+        .accessibilityAction(named: "Paired computers") { showingOptions = true }
         .sheet(isPresented: $showingOptions) {
             ComputerOptionsView(computer: computer, usb: usbStatus)
                 .environmentObject(pairing)

@@ -51,7 +51,19 @@ rather than pretending they work.
 
 ## Install
 
-### Unsigned IPA (sideloading)
+### SideStore or AltStore (recommended)
+
+Every release publishes a source that SideStore and AltStore can follow. Add it once, and new releases appear as
+updates:
+
+1. In SideStore, open **Sources › +** (AltStore: **Browse › Sources › +**).
+2. Enter `https://github.com/Astri4-4/phonebox-ios/releases/latest/download/source.json`.
+3. Open **PhoneBox** in that source and tap **Free** to install. SideStore signs it with your Apple ID.
+
+Or install the IPA directly: download `PhoneBox-unsigned.ipa` from the [latest release](../../releases/latest)
+and open it with SideStore (**My Apps › +**).
+
+### Unsigned IPA (other sideloading tools)
 
 Every build of `main` and every release has **PhoneBox-unsigned.ipa**: download it from the
 [latest release](../../releases/latest) or from a [workflow run](../../actions/workflows/ios.yml)'s artifacts,
@@ -139,8 +151,9 @@ Review the diff. If the panel starts calling a new `window.Android` method, add 
    generates the project, builds for devices, checks that the bundle carries the panel, shim, icon, iOS 27 minimum
    and `phonebox://` scheme, and packages `PhoneBox-unsigned.ipa`. With the signing secrets it also archives
    and exports `PhoneBox.ipa`. Both are uploaded with `SHA256SUMS.txt`.
-3. **GitHub release** for tags `v*`: the IPA files, checksums and that version's notes from
-   [CHANGELOG.md](CHANGELOG.md).
+3. **GitHub release** for tags `v*`: the IPA files, checksums, that version's notes from
+   [CHANGELOG.md](CHANGELOG.md), and `source.json` plus `icon.png` for SideStore and AltStore.
+   `scripts/make-source.py` writes the source from the IPA's own Info.plist.
 
 To release: update `MARKETING_VERSION` in `project.yml` and `CHANGELOG.md`, then
 `git tag v1.0.0 && git push origin v1.0.0`. The tag sets the version and the run number sets the build number.

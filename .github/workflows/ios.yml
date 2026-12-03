@@ -3,7 +3,8 @@ name: ios
 # Every push and pull request: unit tests, then an IPA built with Xcode 27 for iOS 27.
 # - Always: PhoneBox-unsigned.ipa, for sideloading tools that sign it themselves (AltStore, SideStore, Sideloadly).
 # - When the signing secrets exist (see README › Signed builds): PhoneBox.ipa, signed for your devices.
-# A tag v* also publishes a GitHub release with the IPA files and their SHA-256 checksums.
+# A tag v* also publishes a GitHub release with the IPA files, their SHA-256 checksums and a SideStore/AltStore
+# source (source.json; always current at releases/latest/download/source.json).
 
 on:
   push:
@@ -141,10 +142,19 @@ jobs:
           pattern: PhoneBox-ipa-*
           path: dist
           merge-multiple: true
+      - name: SideStore / AltStore source
+        run: |
+          set -eu
+          cp PhoneBox/Assets.xcassets/AppIcon.appiconset/AppIcon.png dist/icon.png
+          python3 scripts/make-source.py dist/PhoneBox-unsigned.ipa "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" CHANGELOG.md dist/source.json
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           notes="$(awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## \\[?"v"\\]?" {on=1; next} /^## / && on {exit} on' CHANGELOG.md)"
-          gh release create "$GITHUB_REF_NAME" dist/* --title "PhoneBox for iOS ${GITHUB_REF_NAME#v}" --notes "${notes:-See CHANGELOG.md}"
+          source_url="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/source.json"
+          notes="${notes:-See CHANGELOG.md}
+
+          **SideStore / AltStore:** add the source \`$source_url\`, or install \`PhoneBox-unsigned.ipa\` directly."
+          gh release create "$GITHUB_REF_NAME" dist/* --title "PhoneBox for iOS ${GITHUB_REF_NAME#v}" --notes "$notes"

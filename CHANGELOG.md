@@ -21,6 +21,7 @@ iOS companion and its web panel (upstream commit `f87e41c`).
 - GitHub Actions pipeline: PhoneBoxKit tests on Linux, unsigned IPA on the `xcode-27` runner, an optional signed
   IPA from repository secrets, and GitHub releases for `v*` tags.
 - `scripts/build-ipa.sh`, `scripts/sync-panel.sh` and `tools/make-icon.py`.
+- SideStore / AltStore source (`source.json`) published with every release.
 
 ### Changed
 - iOS 27 minimum, built with Xcode 27. The iOS 15 compatibility layer is removed in favour of `NavigationStack`,

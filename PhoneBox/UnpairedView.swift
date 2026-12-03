@@ -166,19 +166,13 @@ struct UnpairedView: View {
         .foregroundStyle(.secondary)
     }
 
-    @ViewBuilder
     private var pasteField: some View {
-        if #available(iOS 16, *) {
-            TextField("phonebox://pair?v=1&…", text: $pastedLink, axis: .vertical)
-                .lineLimit(3...6)
-        } else {
-            TextEditor(text: $pastedLink)
-                .frame(minHeight: 88)
-        }
+        TextField("phonebox://pair?v=1&…", text: $pastedLink, axis: .vertical)
+            .lineLimit(3...6)
     }
 
     private var pasteSheet: some View {
-        CompatNavigation {
+        NavigationStack {
             Form {
                 Section("Pairing link") {
                     pasteField
@@ -205,7 +199,7 @@ struct UnpairedView: View {
                 }
             }
         }
-        .compatMediumLargeDetents()
+        .presentationDetents([.medium, .large])
     }
 
     private func accept(_ value: String) {

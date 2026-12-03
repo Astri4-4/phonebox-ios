@@ -1,9 +1,10 @@
 name: PhoneBox
 
 options:
-  bundleIdPrefix: net.oxog.phonebox
+  bundleIdPrefix: io.github.phonebox-ios
   deploymentTarget:
-    iOS: "15.0"
+    iOS: "27.0"
+  xcodeVersion: "27.0"
   createIntermediateGroups: true
   groupSortPosition: top
 
@@ -21,6 +22,10 @@ targets:
           - "Resources/PanelShim.js"
       - path: PhoneBox/Resources/PanelShim.js
         buildPhase: resources
+      # The web panel (vendored from upstream, see scripts/sync-panel.sh), copied whole to PhoneBox.app/www.
+      - path: www
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: PhoneBoxKit
         product: PhoneBoxKit
@@ -28,10 +33,11 @@ targets:
       path: Support/Info.plist
       properties:
         CFBundleDisplayName: PhoneBox
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSRequiresIPhoneOS: true
-        UILaunchScreen: {}
+        UILaunchScreen:
+          UIColorName: ""
         UIRequiresFullScreen: true
         UIStatusBarHidden: true
         UIViewControllerBasedStatusBarAppearance: false
@@ -44,34 +50,25 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        CFBundleURLTypes:
+          - CFBundleURLName: pairing
+            CFBundleURLSchemes: [phonebox]
         NSCameraUsageDescription: PhoneBox scans the pairing QR code that your desktop agent shows.
         NSLocalNetworkUsageDescription: PhoneBox connects to your paired computer on the local network or Tailscale.
+        NSMicrophoneUsageDescription: The Dictation widget listens while its microphone button is on, to type what you say on your computer.
+        NSSpeechRecognitionUsageDescription: The Dictation widget turns what you say into text for your computer.
         ITSAppUsesNonExemptEncryption: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: net.oxog.phonebox.ios
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.phonebox-ios.PhoneBox
         PRODUCT_NAME: PhoneBox
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
-        # The panel is copied from the Android app's assets, outside this project directory.
-        ENABLE_USER_SCRIPT_SANDBOXING: NO
-    postBuildScripts:
-      - name: Copy the PhoneBox web panel
-        basedOnDependencyAnalysis: false
-        script: |
-          set -eu
-          panel_src="${SRCROOT}/../../android/app/src/main/assets/www"
-          resources_dir="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
-          if [ ! -f "${panel_src}/index.html" ]; then
-            echo "error: the PhoneBox panel is missing at ${panel_src}" >&2
-            exit 1
-          fi
-          mkdir -p "${resources_dir}/www"
-          /usr/bin/rsync -a --delete --exclude '.DS_Store' "${panel_src}/" "${resources_dir}/www/"
 
 schemes:
   PhoneBox:

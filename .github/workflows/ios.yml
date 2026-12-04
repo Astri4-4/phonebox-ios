@@ -157,4 +157,10 @@ jobs:
           notes="${notes:-See CHANGELOG.md}
 
           **SideStore / AltStore:** add the source \`$source_url\`, or install \`PhoneBox-unsigned.ipa\` directly."
-          gh release create "$GITHUB_REF_NAME" dist/* --title "PhoneBox for iOS ${GITHUB_REF_NAME#v}" --notes "$notes"
+          # a release already made for this tag (e.g. from the GitHub web UI, which also pushes the tag) gets the files
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "PhoneBox for iOS ${GITHUB_REF_NAME#v}" --notes "$notes"
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "PhoneBox for iOS ${GITHUB_REF_NAME#v}" --notes "$notes"
+          fi

@@ -39,6 +39,7 @@ The **desktop agent is unchanged**: install it from upstream (Windows, Linux, ma
 | Keep the screen on, standby by power or data | ✓ | ✓ (idle timer) |
 | 12/24-hour clock from the system setting | ✓ | ✓ |
 | Open a GitHub pull request from the panel | ✓ | ✓ |
+| Custom HTML widget with a web page by address (Home Assistant, a homelab status page, …) | ✓ | ✓ (https only) |
 | Room light and proximity sensors | ✓ | iOS has no public API |
 | Volume keys flip pages | ✓ | iOS has no public API |
 | Screen pinning, home-screen app | ✓ | Use Guided Access (Settings › Accessibility) |
@@ -211,6 +212,8 @@ www/                           the panel (vendored)
 - Pairing happens only after you confirm the computer name and check code, including for links opened from other
   apps.
 - The proxy forwards only `/agent/*`, GET and POST, and rejects path traversal and encoded dots or slashes.
+- A Custom HTML widget's web page loads in a sandboxed iframe: it may navigate only its own frame, and only to an
+  https address. The panel's main frame never leaves `phonebox://localhost`.
 - The bridge checks every argument before it reaches a system API: GitHub links are rebuilt from `owner/repo` and
   a number, vibration patterns are capped at 10 s, trackpad events come from a fixed list, and language tags are
   filtered.

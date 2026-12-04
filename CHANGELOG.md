@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- A Custom HTML widget given a web page by address now shows it (a Home Assistant dashboard, a homelab status
+  page such as Tower Control's `/phonebox/` tile). The app used to cancel every navigation outside the panel,
+  the widget's iframe included. Only https pages load (no App Transport Security exception), only in that
+  frame (`FramePolicy`, with tests).
+
 ## [1.0.4]
 
 ### Changed

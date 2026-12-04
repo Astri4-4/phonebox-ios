@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import PhoneBoxKit
 
 /// The PhoneBox panel (the same HTML/JS the Android app ships) in a WKWebView.
 ///
@@ -193,6 +194,11 @@ struct PanelView: UIViewRepresentable {
                 return
             }
             if url.absoluteString == "about:srcdoc", navigationAction.targetFrame?.isMainFrame == false {
+                decisionHandler(.allow)
+                return
+            }
+            // a web page by address in a Custom HTML widget (see FramePolicy)
+            if FramePolicy.allowsSubframe(url, isMainFrame: navigationAction.targetFrame?.isMainFrame) {
                 decisionHandler(.allow)
                 return
             }

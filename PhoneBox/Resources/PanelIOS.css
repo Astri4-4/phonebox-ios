@@ -27,6 +27,23 @@ body.controls-top #approval .ap-foot:has(.ap-btn:not([hidden])) { top: -10px; bo
 /* a question answered with its choices or a typed answer has no button row: no empty band under it */
 #approval .ap-foot:not(:has(.ap-btn:not([hidden]))):has(.ap-time:empty) { display: none; }
 
+/* Controls on the left or right (Settings › Display): upstream pins the buttons in a column beside the card with
+   position: absolute. In a card that scrolls, that column would scroll away, so it is anchored to the full-screen
+   overlay instead (the card stops being its containing block), and the card keeps upstream's room for it. Below
+   300 px of height upstream turns the column back into a row along the bottom, and the rules above apply. */
+@media (min-height: 301px) {
+  body:is(.controls-left, .controls-right) #approval { position: fixed; }
+  body:is(.controls-left, .controls-right) #approval .ap-card { position: static; }
+  body.controls-left #approval .ap-card { padding-left: calc(var(--ap-col) + 30px); }
+  body.controls-right #approval .ap-card { padding-right: calc(var(--ap-col) + 30px); }
+  body:is(.controls-left, .controls-right) #approval .ap-foot,
+  body:is(.controls-left, .controls-right) #approval .ap-foot:has(.ap-btn:not([hidden])) {
+    position: absolute; top: 22px; bottom: 22px; margin: 0; padding: 0; background: none;
+  }
+  body.controls-left #approval .ap-foot { left: calc(var(--pad-l) + 18px); }
+  body.controls-right #approval .ap-foot { left: auto; right: calc(var(--pad-r) + 18px); }
+}
+
 /* smaller type and buttons: the card's sizes were chosen for a tablet-sized Android panel */
 #approval .ap-head { font-size: 10px; gap: 5px; }
 #approval .ap-logo { font-size: 11px; }

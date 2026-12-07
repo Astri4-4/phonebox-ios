@@ -5,11 +5,17 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.5]
+
 ### Fixed
 - A Custom HTML widget given a web page by address now shows it (a Home Assistant dashboard, a homelab status
   page such as Tower Control's `/phonebox/` tile). The app used to cancel every navigation outside the panel,
   the widget's iframe included. Only https pages load (no App Transport Security exception), only in that
   frame (`FramePolicy`, with tests).
+- The Clipboard widget (agent 0.10.14) now works: the panel is updated to upstream `dae76c9`, which brings the widget
+  and the other panel changes since `f87e41c`.
+- The AI agent prompt keeps its scrolling fix with upstream's new side-column layout (controls on the left or
+  right): the button column stays in place while the card scrolls.
 
 ## [1.0.4]
 
